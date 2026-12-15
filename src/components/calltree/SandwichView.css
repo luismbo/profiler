@@ -13,6 +13,18 @@
   flex-direction: column;
 }
 
+/* The wrapper always stays around the list, so that toggling the sandwich view
+ * doesn't reset the list and the size that was chosen with the splitter. */
+.functionListAndSandwich.sandwichHidden > .functionListWrapper {
+  min-width: 100%;
+}
+
+.functionListAndSandwich.sandwichHidden
+  > .functionListWrapper
+  > .resizableWithSplitterSplitter {
+  display: none;
+}
+
 .sandwichView {
   display: flex;
   min-width: 0;

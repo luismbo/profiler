@@ -21,6 +21,7 @@ import {
   setSourceViewPrettyPrint,
   changeShowUserTimings,
   changeStackChartSameWidths,
+  changeShowSandwichView,
   changeIncludeIdleSamples,
   changeSelectedMarker,
   changeMarkerTableSort,
@@ -606,6 +607,24 @@ describe('function list sort', function () {
       search: '?functionListSort=bogus-desc',
     });
     expect(getState().urlState.profileSpecific.functionListSort).toBeNull();
+  });
+});
+
+describe('sandwich view', function () {
+  it('is shown by default, and round-trips through the URL when hidden', function () {
+    const { getState, dispatch } = _getStoreWithURL({
+      pathname: '/public/abc/function-list/',
+    });
+    expect(urlStateSelectors.getShowSandwichView(getState())).toBe(true);
+    expect(getQueryStringFromState(getState())).not.toContain('hideSandwich');
+
+    dispatch(changeShowSandwichView(false));
+    expect(getQueryStringFromState(getState())).toContain('hideSandwich');
+    const { getState: getStateAfterReload } =
+      _getStoreFromStateAfterUrlRoundtrip(getState());
+    expect(urlStateSelectors.getShowSandwichView(getStateAfterReload())).toBe(
+      false
+    );
   });
 });
 

@@ -1870,6 +1870,25 @@ export function changeStackChartSameWidths(
 }
 
 /**
+ * This action shows or hides the callers and callees in the function list panel.
+ */
+export function changeShowSandwichView(
+  showSandwichView: boolean
+): ThunkAction<void> {
+  return (dispatch) => {
+    sendAnalytics({
+      hitType: 'event',
+      eventCategory: 'profile',
+      eventAction: 'toggle sandwich view',
+    });
+    dispatch({
+      type: 'CHANGE_SHOW_SANDWICH_VIEW',
+      showSandwichView,
+    });
+  };
+}
+
+/**
  * This action toggles changes between using a summary view that shows only self time
  * for the JS tracer data, and a stack-based view (similar to the stack chart) for the
  * JS Tracer panel.

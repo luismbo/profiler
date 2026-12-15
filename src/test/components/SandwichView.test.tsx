@@ -15,13 +15,14 @@ import { CallNodeContextMenu } from '../../components/shared/CallNodeContextMenu
 import { FunctionListContextMenu } from '../../components/shared/FunctionListContextMenu';
 import {
   changeRightClickedCallNode,
+  changeRightClickedFunctionIndex,
   changeSelectedFunctionIndex,
   setContextMenuVisibility,
   updatePreviewSelection,
 } from '../../actions/profile-view';
 import { changeSelectedTab } from '../../actions/app';
 import { selectedThreadSelectors } from '../../selectors/per-thread';
-import { getSelectedTab } from '../../selectors/url-state';
+import { getSelectedTab, getShowSandwichView } from '../../selectors/url-state';
 import { ensureExists } from '../../utils/types';
 import { storeWithProfile } from '../fixtures/stores';
 import { getProfileFromTextSamples } from '../fixtures/profiles/processed-profile';
@@ -158,7 +159,9 @@ describe('calltree/SandwichView', function () {
     const options = getMouseOptions('worker');
     fireEvent(canvas, getMouseEvent('mousemove', options));
     fireFullContextMenu(canvas, options);
-    fireFullClick(screen.getByText('Show callers and callees'));
+    fireFullClick(
+      screen.getByRole('menuitem', { name: 'Show callers and callees' })
+    );
     expect(getSelectedFunction()).toBe(funcNames.worker);
     // The keyboard focus moves to the function list.
     expect(document.activeElement).toHaveClass('treeViewBody');
@@ -191,6 +194,34 @@ describe('calltree/SandwichView', function () {
     expect(
       screen.getByText(/Select a function with samples/)
     ).toBeInTheDocument();
+  });
+
+  it('can be hidden, and is shown again by the context menu item', function () {
+    const { dispatch, getState, funcNames, getSelectedFunction } = setup();
+    const checkbox = screen.getByRole('checkbox', {
+      name: 'Show callers and callees',
+    });
+    expect(checkbox).toBeChecked();
+
+    checkbox.focus();
+    fireFullClick(checkbox);
+    expect(checkbox).not.toBeChecked();
+    expect(getShowSandwichView(getState())).toBe(false);
+    expect(screen.queryByText('Callers')).not.toBeInTheDocument();
+    expect(screen.getByRole('tree')).toBeInTheDocument();
+    // The function list is kept, and doesn't take the focus.
+    expect(checkbox).toHaveFocus();
+
+    // The item is also available for the selected function while it's hidden.
+    act(() => {
+      dispatch(changeRightClickedFunctionIndex(0, funcNames.F));
+    });
+    fireFullClick(
+      screen.getByRole('menuitem', { name: 'Show callers and callees' })
+    );
+    expect(checkbox).toBeChecked();
+    expect(screen.getByText('Callers')).toBeInTheDocument();
+    expect(getSelectedFunction()).toBe(funcNames.F);
   });
 
   it('can be reached from the context menu of the other panels', function () {

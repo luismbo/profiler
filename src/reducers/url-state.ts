@@ -382,6 +382,18 @@ const stackChartSameWidths: Reducer<boolean> = (state = false, action) => {
 };
 
 /**
+ * Signals whether the callers and callees are shown in the function list panel.
+ */
+const showSandwichView: Reducer<boolean> = (state = true, action) => {
+  switch (action.type) {
+    case 'CHANGE_SHOW_SANDWICH_VIEW':
+      return action.showSandwichView;
+    default:
+      return state;
+  }
+};
+
+/**
  * This state controls whether or not to show a summary view of self time, or the full
  * stack-based view of the JS tracer data.
  */
@@ -877,6 +889,7 @@ const profileSpecific = combineReducers({
   includeIdleSamples,
   showUserTimings,
   stackChartSameWidths,
+  showSandwichView,
   committedRanges,
   callTreeSearchString,
   markersSearchString,

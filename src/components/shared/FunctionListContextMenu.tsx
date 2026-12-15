@@ -21,7 +21,10 @@ import {
   setContextMenuVisibility,
 } from 'firefox-profiler/actions/profile-view';
 import { showCallersAndCallees } from 'firefox-profiler/actions/app';
-import { getImplementationFilter } from 'firefox-profiler/selectors/url-state';
+import {
+  getImplementationFilter,
+  getShowSandwichView,
+} from 'firefox-profiler/selectors/url-state';
 import { getThreadSelectorsFromThreadsKey } from 'firefox-profiler/selectors/per-thread';
 import {
   getProfileViewOptions,
@@ -146,6 +149,7 @@ type StateProps = {
   readonly callNodeTable: CallNodeTable | null;
   readonly implementation: ImplementationFilter;
   readonly displaySearchfox: boolean;
+  readonly showSandwichView: boolean;
 };
 
 type DispatchProps = {
@@ -390,7 +394,8 @@ class FunctionListContextMenuImpl extends PureComponent<Props> {
   }
 
   renderContextMenuContents() {
-    const { displaySearchfox, selectedFunctionIndex } = this.props;
+    const { displaySearchfox, selectedFunctionIndex, showSandwichView } =
+      this.props;
     const info = this._getRightClickedInfo();
 
     if (info === null) {
@@ -416,7 +421,7 @@ class FunctionListContextMenuImpl extends PureComponent<Props> {
 
         <div className="react-contextmenu-separator" />
 
-        {info.funcIndex !== selectedFunctionIndex ? (
+        {info.funcIndex !== selectedFunctionIndex || !showSandwichView ? (
           <Localized id="CallNodeContextMenu--show-callers-and-callees">
             <MenuItem
               onClick={this._handleClick}
@@ -498,6 +503,7 @@ export const FunctionListContextMenu = explicitConnect<
       callNodeTable,
       implementation: getImplementationFilter(state),
       displaySearchfox: getShouldDisplaySearchfox(state),
+      showSandwichView: getShowSandwichView(state),
     };
   },
   mapDispatchToProps: {

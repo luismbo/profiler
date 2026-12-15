@@ -6,6 +6,7 @@ import {
   getSelectedTab,
   getDataSource,
   getLocalTrackOrderByPid,
+  getShowSandwichView,
 } from 'firefox-profiler/selectors/url-state';
 import {
   getTrackThreadHeights,
@@ -28,7 +29,11 @@ import {
   finalizeProfileView,
   type ProfileAndProfileUpgradeInfo,
 } from './receive-profile';
-import { changeSelectedFunctionIndex, focusCallTree } from './profile-view';
+import {
+  changeSelectedFunctionIndex,
+  changeShowSandwichView,
+  focusCallTree,
+} from './profile-view';
 import { fatalError } from './errors';
 import {
   addEventDelayTracksForThreads,
@@ -75,13 +80,16 @@ export function changeSelectedTab(selectedTab: TabSlug): ThunkAction<void> {
 
 /**
  * Show the callers and the callees of a function, by selecting it in the function
- * list panel.
+ * list panel. This also makes sure that they're not hidden.
  */
 export function showCallersAndCallees(
   threadsKey: ThreadsKey,
   funcIndex: IndexIntoFuncTable
 ): ThunkAction<void> {
-  return (dispatch) => {
+  return (dispatch, getState) => {
+    if (!getShowSandwichView(getState())) {
+      dispatch(changeShowSandwichView(true));
+    }
     dispatch(changeSelectedFunctionIndex(threadsKey, funcIndex));
     dispatch(changeSelectedTab('function-list'));
     // If the function list is already displayed, the focused flame graph is about

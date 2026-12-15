@@ -49,6 +49,8 @@ To see the callers and callees of a function in one of these graphs, or in the
 Call Tree, the Flame Graph or the Stack Chart, right click it and choose
 **"Show callers and callees"**.
 
+To only see the list, uncheck **"Show callers and callees"** above it.
+
 ## The Flame Graph
 
 ![A screenshot of the flame graph](images/ui-tour-panels-flame-graph.png)

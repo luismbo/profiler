@@ -73,6 +73,8 @@ export const getShowUserTimings: Selector<boolean> = (state) =>
   getProfileSpecificState(state).showUserTimings;
 export const getStackChartSameWidths: Selector<boolean> = (state) =>
   getProfileSpecificState(state).stackChartSameWidths;
+export const getShowSandwichView: Selector<boolean> = (state) =>
+  getProfileSpecificState(state).showSandwichView;
 export const getSourceViewSourceIndex: Selector<IndexIntoSourceTable | null> = (
   state
 ) => getProfileSpecificState(state).sourceView.sourceIndex;

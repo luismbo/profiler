@@ -11,6 +11,7 @@ import {
   changeCallTreeSearchString,
   changeShowUserTimings,
   changeStackChartSameWidths,
+  changeShowSandwichView,
 } from 'firefox-profiler/actions/profile-view';
 import {
   getInvertCallstack,
@@ -18,6 +19,7 @@ import {
   getSelectedTab,
   getShowUserTimings,
   getStackChartSameWidths,
+  getShowSandwichView,
   getCurrentSearchString,
 } from 'firefox-profiler/selectors/url-state';
 import {
@@ -48,6 +50,7 @@ type StateProps = {
   readonly hasIdleCategory: boolean;
   readonly showUserTimings: boolean;
   readonly stackChartSameWidths: boolean;
+  readonly showSandwichView: boolean;
   readonly currentSearchString: string;
   readonly hasUsefulJsAllocations: boolean;
   readonly hasUsefulNativeAllocations: boolean;
@@ -59,6 +62,7 @@ type DispatchProps = {
   readonly changeShowUserTimings: typeof changeShowUserTimings;
   readonly changeCallTreeSearchString: typeof changeCallTreeSearchString;
   readonly changeStackChartSameWidths: typeof changeStackChartSameWidths;
+  readonly changeShowSandwichView: typeof changeShowSandwichView;
 };
 
 type Props = ConnectedProps<OwnProps, StateProps, DispatchProps>;
@@ -80,6 +84,10 @@ class StackSettingsImpl extends PureComponent<Props> {
     this.props.changeStackChartSameWidths(e.currentTarget.checked);
   };
 
+  _onShowSandwichViewClick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    this.props.changeShowSandwichView(e.currentTarget.checked);
+  };
+
   _onSearch = (value: string) => {
     this.props.changeCallTreeSearchString(value);
   };
@@ -93,6 +101,7 @@ class StackSettingsImpl extends PureComponent<Props> {
       selectedTab,
       showUserTimings,
       stackChartSameWidths,
+      showSandwichView,
       hideInvertCallstack,
       currentSearchString,
       hasUsefulJsAllocations,
@@ -102,8 +111,12 @@ class StackSettingsImpl extends PureComponent<Props> {
     const hasAllocations = hasUsefulJsAllocations || hasUsefulNativeAllocations;
     const showInvertCallstack = !hideInvertCallstack;
     const showStackChartOptions = selectedTab === 'stack-chart';
+    const showFunctionListOptions = selectedTab === 'function-list';
     const showSettingsItem =
-      showInvertCallstack || showStackChartOptions || hasIdleCategory;
+      showInvertCallstack ||
+      showStackChartOptions ||
+      showFunctionListOptions ||
+      hasIdleCategory;
 
     return (
       <div className="stackSettings">
@@ -149,6 +162,19 @@ class StackSettingsImpl extends PureComponent<Props> {
                     attrs={{ title: true }}
                   >
                     <span>Include idle samples</span>
+                  </Localized>
+                </label>
+              ) : null}
+              {showFunctionListOptions ? (
+                <label className="photon-label photon-label-micro photon-label-horiz-padding">
+                  <input
+                    type="checkbox"
+                    className="photon-checkbox photon-checkbox-micro stackSettingsCheckbox"
+                    onChange={this._onShowSandwichViewClick}
+                    checked={showSandwichView}
+                  />
+                  <Localized id="StackSettings--show-callers-and-callees">
+                    <span>Show callers and callees</span>
                   </Localized>
                 </label>
               ) : null}
@@ -211,6 +237,7 @@ export const StackSettings = explicitConnect<
     selectedTab: getSelectedTab(state),
     showUserTimings: getShowUserTimings(state),
     stackChartSameWidths: getStackChartSameWidths(state),
+    showSandwichView: getShowSandwichView(state),
     currentSearchString: getCurrentSearchString(state),
     hasUsefulJsAllocations:
       selectedThreadSelectors.getHasUsefulJsAllocations(state),
@@ -223,6 +250,7 @@ export const StackSettings = explicitConnect<
     changeCallTreeSearchString,
     changeShowUserTimings,
     changeStackChartSameWidths,
+    changeShowSandwichView,
   },
   component: StackSettingsImpl,
 });

@@ -1112,6 +1112,10 @@ StackSettings--include-idle-samples = Include idle samples
     .title = Uncheck to hide samples whose leaf frame is in the Idle category.
 StackSettings--show-user-timing = Show user timing
 StackSettings--use-stack-chart-same-widths = Use the same width for each stack
+# This is a checkbox in the Function List panel. It shows or hides two flame
+# graphs with the functions which call the selected function ("callers") and the
+# functions which are called by it ("callees").
+StackSettings--show-callers-and-callees = Show callers and callees
 
 StackSettings--panel-search =
     .label = Filter stacks:

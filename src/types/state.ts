@@ -425,6 +425,7 @@ export type ProfileSpecificUrlState = {
   includeIdleSamples: boolean;
   showUserTimings: boolean;
   stackChartSameWidths: boolean;
+  showSandwichView: boolean;
   committedRanges: StartEndRange[];
   callTreeSearchString: string;
   markersSearchString: string;

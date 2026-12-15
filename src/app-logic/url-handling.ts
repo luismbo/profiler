@@ -215,6 +215,7 @@ type CallTreeQuery = BaseQuery & {
   ctSummary: string;
   functionListSort?: string; // "total-desc~self-asc" — primary first
   selectedFunc?: number; // Selected function index for the current thread, e.g. 42
+  hideSandwich?: null | undefined;
 };
 
 type MarkersQuery = BaseQuery & {
@@ -267,6 +268,7 @@ type Query = BaseQuery & {
   // Function list specific
   functionListSort?: string;
   selectedFunc?: number;
+  hideSandwich?: null | undefined;
 
   // Network specific
   networkSearch?: string;
@@ -437,6 +439,9 @@ export function getQueryStringFromUrlState(urlState: UrlState): string {
             ? urlState.profileSpecific.selectedFunctions[selectedThreadsKey]
             : undefined;
         query.selectedFunc = selectedFunc ?? undefined;
+        query.hideSandwich = urlState.profileSpecific.showSandwichView
+          ? undefined
+          : null;
       }
       break;
     }
@@ -693,6 +698,7 @@ export function stateFromLocation(
       includeIdleSamples: query.hideIdleSamples === undefined,
       showUserTimings: query.showUserTimings === undefined ? false : true,
       stackChartSameWidths: query.sameWidths === undefined ? false : true,
+      showSandwichView: query.hideSandwich === undefined,
       committedRanges: query.range ? parseCommittedRanges(query.range) : [],
       selectedThreads,
       callTreeSearchString: query.search || '',

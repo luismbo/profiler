@@ -577,6 +577,10 @@ type UrlStateAction =
       readonly stackChartSameWidths: boolean;
     }
   | {
+      readonly type: 'CHANGE_SHOW_SANDWICH_VIEW';
+      readonly showSandwichView: boolean;
+    }
+  | {
       readonly type: 'CHANGE_SHOW_JS_TRACER_SUMMARY';
       readonly showSummary: boolean;
     }
