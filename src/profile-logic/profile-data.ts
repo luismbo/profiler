@@ -178,6 +178,16 @@ function _computeFrameTableInlinedIntoColumn(
   return inlinedIntoCol;
 }
 
+/**
+ * The frame information which is needed to build a call node table.
+ */
+export type FrameColumnsForCallNodeTable = {
+  func: Int32Array; // IndexIntoFrameTable -> IndexIntoFuncTable
+  innerWindowID: Float64Array; // IndexIntoFrameTable -> InnerWindowID
+  // See CallNodeTable.sourceFramesInlinedIntoSymbol for the meaning of -1 and -2.
+  inlinedIntoSymbol: Int32Array; // IndexIntoFrameTable -> IndexIntoNativeSymbolTable | -1 | -2
+};
+
 type CallNodeTableAndStackMap = {
   callNodeTable: CallNodeTable;
   // IndexIntoStackTable -> IndexIntoCallNodeTable
@@ -197,6 +207,26 @@ export function computeCallNodeTable(
   frameTable: FrameTable,
   defaultCategory: IndexIntoCategoryList
 ): CallNodeTableAndStackMap {
+  return computeCallNodeTableFromFrameColumns(
+    stackTable,
+    {
+      func: frameTable.func,
+      innerWindowID: frameTable.innerWindowID,
+      inlinedIntoSymbol: _computeFrameTableInlinedIntoColumn(frameTable),
+    },
+    defaultCategory
+  );
+}
+
+/**
+ * The implementation of computeCallNodeTable. Callers which don't have a full
+ * frame table can use this directly.
+ */
+export function computeCallNodeTableFromFrameColumns(
+  stackTable: StackTable,
+  frameColumns: FrameColumnsForCallNodeTable,
+  defaultCategory: IndexIntoCategoryList
+): CallNodeTableAndStackMap {
   if (stackTable.length === 0) {
     return {
       callNodeTable: getEmptyCallNodeTable(),
@@ -204,15 +234,16 @@ export function computeCallNodeTable(
     };
   }
 
-  const hierarchy = _computeCallNodeTableHierarchy(stackTable, frameTable);
+  const hierarchy = _computeCallNodeTableHierarchy(
+    stackTable,
+    frameColumns.func
+  );
   const dfsOrder = _computeCallNodeTableDFSOrder(hierarchy);
   const { stackIndexToCallNodeIndex } = dfsOrder;
-  const frameInlinedIntoCol = _computeFrameTableInlinedIntoColumn(frameTable);
   const extraColumns = _computeCallNodeTableExtraColumns(
     stackTable,
-    frameTable,
+    frameColumns,
     stackIndexToCallNodeIndex,
-    frameInlinedIntoCol,
     hierarchy.length,
     defaultCategory
   );
@@ -316,7 +347,7 @@ type CallNodeTableExtraColumns = {
  */
 function _computeCallNodeTableHierarchy(
   stackTable: StackTable,
-  frameTable: FrameTable
+  frameFuncCol: Int32Array
 ): CallNodeTableHierarchy {
   const stackIndexToCallNodeIndex = new Int32Array(stackTable.length);
 
@@ -346,7 +377,7 @@ function _computeCallNodeTableHierarchy(
     const prefixCallNode =
       prefixStack === -1 ? -1 : stackIndexToCallNodeIndex[prefixStack];
     const frameIndex = stackTable.frame[stackIndex];
-    const funcIndex = frameTable.func[frameIndex];
+    const funcIndex = frameFuncCol[frameIndex];
 
     const firstSibling =
       prefixCallNode === -1 ? firstRoot : firstChild[prefixCallNode];
@@ -583,9 +614,8 @@ function _computeCallNodeTableDFSOrder(
  */
 function _computeCallNodeTableExtraColumns(
   stackTable: StackTable,
-  frameTable: FrameTable,
+  frameColumns: FrameColumnsForCallNodeTable,
   stackIndexToCallNodeIndex: Int32Array,
-  frameTableInlinedIntoCol: Int32Array,
   callNodeCount: number,
   defaultCategory: IndexIntoCategoryList
 ): CallNodeTableExtraColumns {
@@ -593,8 +623,9 @@ function _computeCallNodeTableExtraColumns(
   const stackTableCategoryCol = stackTable.category;
   const stackTableFrameCol = stackTable.frame;
   const stackTableSubcategoryCol = stackTable.subcategory;
-  const frameTableInnerWindowIDCol = frameTable.innerWindowID;
-  const frameTableFuncCol = frameTable.func;
+  const frameTableInnerWindowIDCol = frameColumns.innerWindowID;
+  const frameTableFuncCol = frameColumns.func;
+  const frameTableInlinedIntoCol = frameColumns.inlinedIntoSymbol;
 
   const funcCol = new Int32Array(callNodeCount);
   const categoryCol = new Int32Array(callNodeCount);

@@ -44,6 +44,7 @@ import type {
   IndexIntoFlameGraphTiming,
 } from 'firefox-profiler/profile-logic/flame-graph';
 import type { CallNodeInfo } from 'firefox-profiler/profile-logic/call-node-info';
+import type { RootBoxFunctionInfo } from 'firefox-profiler/selectors/per-thread/stack-sample';
 
 import type {
   ChartCanvasScale,
@@ -80,6 +81,9 @@ export type OwnProps = {
   readonly ctssSampleCallNodes: Array<IndexIntoCallNodeTable | null>;
   readonly tracedTiming: CallTreeTimings | null;
   readonly displayStackType: boolean;
+  // If non-null, the tooltip of the root box uses these values instead of the
+  // ones from callTree and ctssSampleCallNodes.
+  readonly rootBoxFunctionInfo: RootBoxFunctionInfo | null;
 };
 
 type Props = OwnProps & {
@@ -362,8 +366,18 @@ class FlameGraphCanvasImpl extends React.PureComponent<Props> {
       ctssSampleCategoriesAndSubcategories: SampleCategoriesAndSubcategories,
       callNodeInfo: CallNodeInfo,
       ctssSampleCallNodes: Array<IndexIntoCallNodeTable | null>,
-      callNodeIndex: IndexIntoCallNodeTable
+      callNodeIndex: IndexIntoCallNodeTable,
+      rootBoxFunctionInfo: RootBoxFunctionInfo | null
     ) => {
+      if (rootBoxFunctionInfo !== null) {
+        return getCallNodeTimings(
+          categories,
+          ctssSamples,
+          ctssSampleCategoriesAndSubcategories,
+          rootBoxFunctionInfo.sampleRelations,
+          false
+        );
+      }
       const callNodeInfoInverted = callNodeInfo.asInverted();
       const isInvertedRoot =
         callNodeInfoInverted !== null &&
@@ -404,6 +418,8 @@ class FlameGraphCanvasImpl extends React.PureComponent<Props> {
       tracedTiming,
       displayStackType,
     } = this.props;
+    const rootBoxFunctionInfo =
+      depth === 0 ? this.props.rootBoxFunctionInfo : null;
 
     if (!shouldDisplayTooltips()) {
       return null;
@@ -454,7 +470,13 @@ class FlameGraphCanvasImpl extends React.PureComponent<Props> {
         callNodeInfo={callNodeInfo}
         categories={categories}
         durationText={percentage}
-        displayData={callTree.getDisplayData(callNodeIndex)}
+        displayData={
+          rootBoxFunctionInfo !== null
+            ? rootBoxFunctionInfo.functionListTree.getDisplayData(
+                callNodeInfo.funcForNode(callNodeIndex)
+              )
+            : callTree.getDisplayData(callNodeIndex)
+        }
         callTreeSummaryStrategy={callTreeSummaryStrategy}
         timings={
           shouldComputeTimings
@@ -464,7 +486,8 @@ class FlameGraphCanvasImpl extends React.PureComponent<Props> {
                 ctssSampleCategoriesAndSubcategories,
                 callNodeInfo,
                 ctssSampleCallNodes,
-                callNodeIndex
+                callNodeIndex,
+                rootBoxFunctionInfo
               )
             : undefined
         }

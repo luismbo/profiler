@@ -27,6 +27,7 @@ import type {
 
 import type { FlameGraphTiming } from 'firefox-profiler/profile-logic/flame-graph';
 import type { CallNodeInfo } from 'firefox-profiler/profile-logic/call-node-info';
+import type { RootBoxFunctionInfo } from 'firefox-profiler/selectors/per-thread/stack-sample';
 
 import type {
   CallTree,
@@ -67,6 +68,7 @@ export type Props = {
   readonly ctssSampleCallNodes: Array<IndexIntoCallNodeTable | null>;
   readonly tracedTiming: CallTreeTimings | null;
   readonly displayStackType: boolean;
+  readonly rootBoxFunctionInfo?: RootBoxFunctionInfo | null;
   readonly contextMenuId?: string;
   readonly onSelectedCallNodeChange: (
     callNodeIndex: IndexIntoCallNodeTable | null
@@ -285,6 +287,7 @@ export class FlameGraph
       ctssSampleCallNodes,
       tracedTiming,
       displayStackType,
+      rootBoxFunctionInfo = null,
       contextMenuId = 'CallNodeContextMenu',
       onSelectedCallNodeChange,
       onRightClickedCallNodeChange,
@@ -342,6 +345,7 @@ export class FlameGraph
               ctssSampleCallNodes,
               tracedTiming,
               displayStackType,
+              rootBoxFunctionInfo,
             }}
           />
         </ContextMenuTrigger>

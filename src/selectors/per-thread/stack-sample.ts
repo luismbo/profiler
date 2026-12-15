@@ -11,6 +11,7 @@ import * as ProfileData from '../../profile-logic/profile-data';
 import * as StackTiming from '../../profile-logic/stack-timing';
 import * as FlameGraph from '../../profile-logic/flame-graph';
 import * as CallTree from '../../profile-logic/call-tree';
+import * as Sandwich from '../../profile-logic/sandwich';
 import type { PathSet } from '../../utils/path';
 import * as ProfileSelectors from '../profile';
 import { getRightClickedCallNodeInfo } from '../right-clicked-call-node';
@@ -63,6 +64,29 @@ import memoize from 'memoize-immutable';
 export type StackAndSampleSelectorsPerThread = ReturnType<
   typeof getStackAndSampleSelectorsPerThread
 >;
+
+/**
+ * The data for one of the two flame graphs in the sandwich view.
+ */
+export type SandwichGraph = {
+  readonly callNodeInfo: CallNodeInfo;
+  readonly callTree: CallTree.CallTree;
+  readonly flameGraphTiming: FlameGraph.FlameGraphTiming;
+  readonly sampleCallNodes: Array<IndexIntoCallNodeTable | null>;
+  readonly tracedTiming: CallTree.CallTreeTimings | null;
+  readonly rootBoxFunctionInfo: RootBoxFunctionInfo | null;
+};
+
+/**
+ * In the callers graph, the root box represents all the samples with the selected
+ * function, even if they're not in the function itself but in one of its
+ * callees. The self values of the inverted tree don't know about the difference,
+ * so the tooltip for the root box needs to get its values from here.
+ */
+export type RootBoxFunctionInfo = {
+  readonly functionListTree: CallTree.CallTree;
+  readonly sampleRelations: SampleRelations;
+};
 
 type ThreadAndMarkerSelectorsPerThread = ThreadSelectorsPerThread &
   MarkerSelectorsPerThread;
@@ -582,28 +606,32 @@ export function getStackAndSampleSelectorsPerThread(
       }
     );
 
-  const getTracedTimingNonInverted: Selector<CallTree.CallTreeTimings | null> =
+  const _getCallNodeTracedSelfAndSummaryNonInverted: Selector<CallNodeSelfAndSummary | null> =
     createSelector(
       threadSelectors.getPreviewFilteredCtssSamples,
       _getSampleIndexToNonInvertedCallNodeIndexForPreviewFilteredCtssThreadNonInverted,
       _getNonInvertedCallNodeInfo,
       ProfileSelectors.getProfileInterval,
-      (samples, sampleIndexToCallNodeIndex, callNodeInfo, interval) => {
-        const CallNodeSelfAndSummary =
-          CallTree.computeCallNodeTracedSelfAndSummary(
-            samples,
-            sampleIndexToCallNodeIndex,
-            callNodeInfo.getCallNodeTable().length,
-            interval
-          );
-        if (CallNodeSelfAndSummary === null) {
-          return null;
-        }
-        return CallTree.computeCallTreeTimings(
-          callNodeInfo,
-          CallNodeSelfAndSummary
-        );
-      }
+      (samples, sampleIndexToCallNodeIndex, callNodeInfo, interval) =>
+        CallTree.computeCallNodeTracedSelfAndSummary(
+          samples,
+          sampleIndexToCallNodeIndex,
+          callNodeInfo.getCallNodeTable().length,
+          interval
+        )
+    );
+
+  const getTracedTimingNonInverted: Selector<CallTree.CallTreeTimings | null> =
+    createSelector(
+      _getNonInvertedCallNodeInfo,
+      _getCallNodeTracedSelfAndSummaryNonInverted,
+      (callNodeInfo, callNodeSelfAndSummary) =>
+        callNodeSelfAndSummary === null
+          ? null
+          : CallTree.computeCallTreeTimings(
+              callNodeInfo,
+              callNodeSelfAndSummary
+            )
     );
 
   const getTracedSelfAndTotalForSelectedCallNode: Selector<SelfAndTotal | null> =
@@ -685,6 +713,259 @@ export function getStackAndSampleSelectorsPerThread(
       ? getFlameGraphTimingInverted(state)
       : getFlameGraphTimingNonInverted(state);
 
+  // The selectors below are for the sandwich view in the function list panel. See
+  // profile-logic/sandwich.ts for an explanation of the two trees.
+
+  const _getOutermostCallNodes: Selector<Sandwich.OutermostCallNodes> =
+    createSelector(
+      _getCallNodeTable,
+      getSelectedFunctionIndex,
+      Sandwich.computeOutermostCallNodes
+    );
+
+  const _mapToCallers = (
+    selfAndSummary: CallNodeSelfAndSummary,
+    callNodeTable: CallNodeTable,
+    outermostCallNodes: Sandwich.OutermostCallNodes
+  ): CallNodeSelfAndSummary =>
+    Sandwich.mapCallNodeSelfAndSummary(
+      selfAndSummary,
+      callNodeTable,
+      outermostCallNodes,
+      outermostCallNodes.callNodeToOutermost,
+      callNodeTable.length
+    );
+
+  const _mapToCallees = (
+    selfAndSummary: CallNodeSelfAndSummary,
+    callNodeTable: CallNodeTable,
+    outermostCallNodes: Sandwich.OutermostCallNodes,
+    { callNodeInfo, callNodeToCallee }: Sandwich.CalleeCallNodeInfo
+  ): CallNodeSelfAndSummary =>
+    Sandwich.mapCallNodeSelfAndSummary(
+      selfAndSummary,
+      callNodeTable,
+      outermostCallNodes,
+      callNodeToCallee,
+      callNodeInfo.getCallNodeTable().length
+    );
+
+  const _getCallersSelfAndSummary: Selector<CallNodeSelfAndSummary> =
+    createSelector(
+      getCallNodeSelfAndSummaryNonInverted,
+      _getCallNodeTable,
+      _getOutermostCallNodes,
+      _mapToCallers
+    );
+
+  const _getCallersTimings: Selector<CallTree.CallTreeTimingsInverted> =
+    createSelector(
+      _getInvertedCallNodeInfo,
+      _getCallersSelfAndSummary,
+      CallTree.computeCallTreeTimingsInverted
+    );
+
+  const _getCallersFlameGraphTiming: Selector<FlameGraph.FlameGraphTiming> =
+    createSelector(
+      _getInvertedCallNodeInfo,
+      _getCallersTimings,
+      _getFlameGraphFuncComparator,
+      (state: State) => _getOutermostCallNodes(state).maxDepth + 1,
+      FlameGraph.getInvertedFlameGraphTiming
+    );
+
+  const _getCallersTree: Selector<CallTree.CallTree> = createSelector(
+    threadSelectors.getFilteredThread,
+    _getInvertedCallNodeInfo,
+    ProfileSelectors.getCategories,
+    threadSelectors.getPreviewFilteredCtssSamples,
+    _getCallersTimings,
+    getWeightTypeForCallTree,
+    (thread, callNodeInfo, categories, samples, timings, weightType) =>
+      CallTree.getCallTree(
+        thread,
+        callNodeInfo,
+        categories,
+        samples,
+        { type: 'INVERTED', timings },
+        weightType
+      )
+  );
+
+  const _getCallersSampleCallNodes: Selector<
+    Array<IndexIntoCallNodeTable | null>
+  > = createSelector(
+    getPreviewFilteredCtssSampleCallNodes,
+    (state: State) => _getOutermostCallNodes(state).callNodeToOutermost,
+    Sandwich.mapSampleCallNodes
+  );
+
+  const _getCallersTracedTiming: Selector<CallTree.CallTreeTimings | null> =
+    createSelector(
+      _getInvertedCallNodeInfo,
+      _getCallNodeTracedSelfAndSummaryNonInverted,
+      _getOutermostCallNodes,
+      (callNodeInfo, selfAndSummary, outermostCallNodes) =>
+        selfAndSummary === null
+          ? null
+          : CallTree.computeCallTreeTimings(
+              callNodeInfo,
+              _mapToCallers(
+                selfAndSummary,
+                callNodeInfo.getCallNodeTable(),
+                outermostCallNodes
+              )
+            )
+    );
+
+  const _getCalleeCallNodeInfo: Selector<Sandwich.CalleeCallNodeInfo> =
+    createSelector(
+      _getNonInvertedCallNodeInfo,
+      _getOutermostCallNodes,
+      ProfileSelectors.getDefaultCategory,
+      Sandwich.getCalleeCallNodeInfo
+    );
+
+  const _getCalleesTimings: Selector<CallTree.CallTreeTimingsNonInverted> =
+    createSelector(
+      getCallNodeSelfAndSummaryNonInverted,
+      _getCallNodeTable,
+      _getOutermostCallNodes,
+      _getCalleeCallNodeInfo,
+      (selfAndSummary, callNodeTable, outermostCallNodes, callees) =>
+        CallTree.computeCallTreeTimingsNonInverted(
+          callees.callNodeInfo,
+          _mapToCallees(
+            selfAndSummary,
+            callNodeTable,
+            outermostCallNodes,
+            callees
+          )
+        )
+    );
+
+  const _getCalleesFlameGraphRows: Selector<FlameGraph.FlameGraphRows> =
+    createSelector(
+      (state: State) =>
+        _getCalleeCallNodeInfo(state).callNodeInfo.getCallNodeTable(),
+      _getFlameGraphFuncComparator,
+      FlameGraph.computeFlameGraphRows
+    );
+
+  const _getCalleesFlameGraphTiming: Selector<FlameGraph.FlameGraphTiming> =
+    createSelector(
+      _getCalleesFlameGraphRows,
+      (state: State) =>
+        _getCalleeCallNodeInfo(state).callNodeInfo.getCallNodeTable(),
+      _getCalleesTimings,
+      FlameGraph.getFlameGraphTiming
+    );
+
+  const _getCalleesTree: Selector<CallTree.CallTree> = createSelector(
+    threadSelectors.getFilteredThread,
+    (state: State) => _getCalleeCallNodeInfo(state).callNodeInfo,
+    ProfileSelectors.getCategories,
+    threadSelectors.getPreviewFilteredCtssSamples,
+    _getCalleesTimings,
+    getWeightTypeForCallTree,
+    (thread, callNodeInfo, categories, samples, timings, weightType) =>
+      CallTree.getCallTree(
+        thread,
+        callNodeInfo,
+        categories,
+        samples,
+        { type: 'NON_INVERTED', timings },
+        weightType
+      )
+  );
+
+  const _getCalleesSampleCallNodes: Selector<
+    Array<IndexIntoCallNodeTable | null>
+  > = createSelector(
+    getPreviewFilteredCtssSampleCallNodes,
+    (state: State) => _getCalleeCallNodeInfo(state).callNodeToCallee,
+    Sandwich.mapSampleCallNodes
+  );
+
+  const _getCalleesTracedTiming: Selector<CallTree.CallTreeTimings | null> =
+    createSelector(
+      _getCallNodeTracedSelfAndSummaryNonInverted,
+      _getCallNodeTable,
+      _getOutermostCallNodes,
+      _getCalleeCallNodeInfo,
+      (selfAndSummary, callNodeTable, outermostCallNodes, callees) =>
+        selfAndSummary === null
+          ? null
+          : CallTree.computeCallTreeTimings(
+              callees.callNodeInfo,
+              _mapToCallees(
+                selfAndSummary,
+                callNodeTable,
+                outermostCallNodes,
+                callees
+              )
+            )
+    );
+
+  // This is false if the function only occurs outside of the preview selection.
+  const getSelectedFunctionHasSamples: Selector<boolean> = (state) =>
+    _getCallersSelfAndSummary(state).flameGraphWidthTotal !== 0;
+
+  const _getRootBoxFunctionInfo: Selector<RootBoxFunctionInfo> = createSelector(
+    getFunctionListTree,
+    getPreviewFilteredCtssSampleRelationsToSelectedFunction,
+    (functionListTree, sampleRelations) => ({
+      functionListTree,
+      sampleRelations,
+    })
+  );
+
+  const getCallersGraph: Selector<SandwichGraph> = createSelector(
+    _getInvertedCallNodeInfo,
+    _getCallersTree,
+    _getCallersFlameGraphTiming,
+    _getCallersSampleCallNodes,
+    _getCallersTracedTiming,
+    _getRootBoxFunctionInfo,
+    (
+      callNodeInfo,
+      callTree,
+      flameGraphTiming,
+      sampleCallNodes,
+      tracedTiming,
+      rootBoxFunctionInfo
+    ) => ({
+      callNodeInfo,
+      callTree,
+      flameGraphTiming,
+      sampleCallNodes,
+      tracedTiming,
+      rootBoxFunctionInfo,
+    })
+  );
+
+  const getCalleesGraph: Selector<SandwichGraph> = createSelector(
+    _getCalleeCallNodeInfo,
+    _getCalleesTree,
+    _getCalleesFlameGraphTiming,
+    _getCalleesSampleCallNodes,
+    _getCalleesTracedTiming,
+    (
+      { callNodeInfo },
+      callTree,
+      flameGraphTiming,
+      sampleCallNodes,
+      tracedTiming
+    ) => ({
+      callNodeInfo,
+      callTree,
+      flameGraphTiming,
+      sampleCallNodes,
+      tracedTiming,
+      rootBoxFunctionInfo: null,
+    })
+  );
+
   const getRightClickedCallNodeIndex: Selector<null | IndexIntoCallNodeTable> =
     createSelector(
       getRightClickedCallNodeInfo,
@@ -757,5 +1038,8 @@ export function getStackAndSampleSelectorsPerThread(
     getFlameGraphTiming,
     getRightClickedCallNodeIndex,
     getRightClickedFunctionIndex,
+    getSelectedFunctionHasSamples,
+    getCallersGraph,
+    getCalleesGraph,
   };
 }

@@ -201,6 +201,14 @@ eliminate timing information that is not relevant for the analysis."
       role="menuitem"
       tabindex="-1"
     >
+      Show callers and callees
+    </div>
+    <div
+      aria-disabled="false"
+      class="react-contextmenu-item"
+      role="menuitem"
+      tabindex="-1"
+    >
       Look up the function name on Searchfox
     </div>
     <div

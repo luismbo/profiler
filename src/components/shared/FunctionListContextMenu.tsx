@@ -20,6 +20,7 @@ import {
   addCollapseResourceTransformToStack,
   setContextMenuVisibility,
 } from 'firefox-profiler/actions/profile-view';
+import { showCallersAndCallees } from 'firefox-profiler/actions/app';
 import { getImplementationFilter } from 'firefox-profiler/selectors/url-state';
 import { getThreadSelectorsFromThreadsKey } from 'firefox-profiler/selectors/per-thread';
 import {
@@ -30,6 +31,7 @@ import {
 import {
   convertToTransformType,
   assertExhaustiveCheck,
+  ensureExists,
 } from 'firefox-profiler/utils/types';
 
 import type {
@@ -140,6 +142,7 @@ type StateProps = {
   readonly thread: Thread | null;
   readonly threadsKey: ThreadsKey | null;
   readonly rightClickedFunctionIndex: IndexIntoFuncTable | null;
+  readonly selectedFunctionIndex: IndexIntoFuncTable | null;
   readonly callNodeTable: CallNodeTable | null;
   readonly implementation: ImplementationFilter;
   readonly displaySearchfox: boolean;
@@ -149,6 +152,7 @@ type DispatchProps = {
   readonly addTransformToStack: typeof addTransformToStack;
   readonly addCollapseResourceTransformToStack: typeof addCollapseResourceTransformToStack;
   readonly setContextMenuVisibility: typeof setContextMenuVisibility;
+  readonly showCallersAndCallees: typeof showCallersAndCallees;
 };
 
 type Props = ConnectedProps<{}, StateProps, DispatchProps>;
@@ -345,6 +349,13 @@ class FunctionListContextMenuImpl extends PureComponent<Props> {
       case 'searchfox':
         this.lookupFunctionOnSearchfox();
         break;
+      case 'show-callers-and-callees': {
+        const { threadsKey, funcIndex } = ensureExists(
+          this._getRightClickedInfo()
+        );
+        this.props.showCallersAndCallees(threadsKey, funcIndex);
+        break;
+      }
       case 'copy-function-name':
         this.copyFunctionName();
         break;
@@ -379,7 +390,7 @@ class FunctionListContextMenuImpl extends PureComponent<Props> {
   }
 
   renderContextMenuContents() {
-    const { displaySearchfox } = this.props;
+    const { displaySearchfox, selectedFunctionIndex } = this.props;
     const info = this._getRightClickedInfo();
 
     if (info === null) {
@@ -405,6 +416,16 @@ class FunctionListContextMenuImpl extends PureComponent<Props> {
 
         <div className="react-contextmenu-separator" />
 
+        {info.funcIndex !== selectedFunctionIndex ? (
+          <Localized id="CallNodeContextMenu--show-callers-and-callees">
+            <MenuItem
+              onClick={this._handleClick}
+              data={{ type: 'show-callers-and-callees' }}
+            >
+              Show callers and callees
+            </MenuItem>
+          </Localized>
+        ) : null}
         {displaySearchfox ? (
           <Localized id="CallNodeContextMenu--searchfox">
             <MenuItem onClick={this._handleClick} data={{ type: 'searchfox' }}>
@@ -454,6 +475,7 @@ export const FunctionListContextMenu = explicitConnect<
     let thread = null;
     let threadsKey = null;
     let rightClickedFunctionIndex = null;
+    let selectedFunctionIndex = null;
     let callNodeTable = null;
 
     if (rightClickedFunction !== null) {
@@ -463,6 +485,7 @@ export const FunctionListContextMenu = explicitConnect<
       thread = selectors.getFilteredThread(state);
       threadsKey = rightClickedFunction.threadsKey;
       rightClickedFunctionIndex = rightClickedFunction.functionIndex;
+      selectedFunctionIndex = selectors.getSelectedFunctionIndex(state);
       // Use the non-inverted call node table for recursion detection.
       callNodeTable = selectors.getCallNodeInfo(state).getCallNodeTable();
     }
@@ -471,6 +494,7 @@ export const FunctionListContextMenu = explicitConnect<
       thread,
       threadsKey,
       rightClickedFunctionIndex,
+      selectedFunctionIndex,
       callNodeTable,
       implementation: getImplementationFilter(state),
       displaySearchfox: getShouldDisplaySearchfox(state),
@@ -480,6 +504,7 @@ export const FunctionListContextMenu = explicitConnect<
     addTransformToStack,
     addCollapseResourceTransformToStack,
     setContextMenuVisibility,
+    showCallersAndCallees,
   },
   component: FunctionListContextMenuImpl,
 });

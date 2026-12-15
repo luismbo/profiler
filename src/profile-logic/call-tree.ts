@@ -67,6 +67,7 @@ export type InvertedCallTreeRoot = {
 export type CallTreeTimingsInverted = {
   callNodeSelf: Float64Array;
   rootTotalSummary: number;
+  flameGraphWidthTotal: number; // used as 100% reference for flame graph box widths
   sortedRoots: IndexIntoFuncTable[];
   totalPerRootFunc: Float64Array;
   hasChildrenPerRootFunc: Uint8Array;
@@ -868,7 +869,11 @@ function _getInvertedTreeNodeTotalAndHasChildren(
 
 export function computeCallTreeTimingsInverted(
   callNodeInfo: CallNodeInfoInverted,
-  { callNodeSelf, rootTotalSummary }: CallNodeSelfAndSummary
+  {
+    callNodeSelf,
+    rootTotalSummary,
+    flameGraphWidthTotal,
+  }: CallNodeSelfAndSummary
 ): CallTreeTimingsInverted {
   const funcCount = callNodeInfo.getFuncCount();
   const callNodeTable = callNodeInfo.getCallNodeTable();
@@ -904,6 +909,7 @@ export function computeCallTreeTimingsInverted(
   return {
     callNodeSelf,
     rootTotalSummary,
+    flameGraphWidthTotal,
     sortedRoots,
     totalPerRootFunc,
     hasChildrenPerRootFunc,

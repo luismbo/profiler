@@ -28,6 +28,7 @@ import {
   finalizeProfileView,
   type ProfileAndProfileUpgradeInfo,
 } from './receive-profile';
+import { changeSelectedFunctionIndex, focusCallTree } from './profile-view';
 import { fatalError } from './errors';
 import {
   addEventDelayTracksForThreads,
@@ -41,6 +42,7 @@ import {
 } from 'firefox-profiler/selectors/cpu';
 
 import type {
+  IndexIntoFuncTable,
   ThreadsKey,
   CssPixels,
   Action,
@@ -68,6 +70,23 @@ export function changeSelectedTab(selectedTab: TabSlug): ThunkAction<void> {
         selectedTab,
       });
     }
+  };
+}
+
+/**
+ * Show the callers and the callees of a function, by selecting it in the function
+ * list panel.
+ */
+export function showCallersAndCallees(
+  threadsKey: ThreadsKey,
+  funcIndex: IndexIntoFuncTable
+): ThunkAction<void> {
+  return (dispatch) => {
+    dispatch(changeSelectedFunctionIndex(threadsKey, funcIndex));
+    dispatch(changeSelectedTab('function-list'));
+    // If the function list is already displayed, the focused flame graph is about
+    // to be replaced. Don't lose the keyboard focus.
+    dispatch(focusCallTree());
   };
 }
 

@@ -28,6 +28,27 @@ transforming, and inverting (also called bottom-up tree).
 Finally the sidebar gives a breakdown of the categories of the code running
 inside the selected function.
 
+## The Function List
+
+The Function List shows every function only once, no matter how it was called. The
+running time of a function is the sum over all of its calls.
+
+Next to the list, two flame graphs show more information about the selected
+function. Some other profilers call this a "sandwich view":
+
+- The **Callers** grow upwards from the selected function, and show the code
+  which called it.
+- The **Callees** grow downwards from the selected function, and show
+  the code which was called by it.
+
+The rectangle of the selected function spans the full width in both graphs. If a
+function calls itself recursively, only its outermost call is taken into account,
+so that no time is counted twice.
+
+To see the callers and callees of a function in one of these graphs, or in the
+Call Tree, the Flame Graph or the Stack Chart, right click it and choose
+**"Show callers and callees"**.
+
 ## The Flame Graph
 
 ![A screenshot of the flame graph](images/ui-tour-panels-flame-graph.png)

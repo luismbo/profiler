@@ -168,7 +168,7 @@ describe('calltree/CallNodeContextMenu', function () {
       const { getState } = setup(store);
 
       expect(getSourceViewFile(getState())).toBeNull();
-      fireFullClick(screen.getByText(/Show/));
+      fireFullClick(screen.getByText(/thread\.rs/));
       expect(getSourceViewFile(getState())).toBe(sourceViewFile);
     });
 

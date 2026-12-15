@@ -25,6 +25,7 @@ import {
   updateBottomBoxContentsAndMaybeOpen,
   setContextMenuVisibility,
 } from 'firefox-profiler/actions/profile-view';
+import { showCallersAndCallees } from 'firefox-profiler/actions/app';
 import {
   getSelectedTab,
   getImplementationFilter,
@@ -37,6 +38,7 @@ import { oneLine } from 'common-tags';
 import {
   convertToTransformType,
   assertExhaustiveCheck,
+  ensureExists,
 } from 'firefox-profiler/utils/types';
 
 import {
@@ -84,6 +86,7 @@ type DispatchProps = {
   readonly expandAllCallNodeDescendants: typeof expandAllCallNodeDescendants;
   readonly updateBottomBoxContentsAndMaybeOpen: typeof updateBottomBoxContentsAndMaybeOpen;
   readonly setContextMenuVisibility: typeof setContextMenuVisibility;
+  readonly showCallersAndCallees: typeof showCallersAndCallees;
 };
 
 type Props = ConnectedProps<{}, StateProps, DispatchProps>;
@@ -162,6 +165,17 @@ class CallNodeContextMenuImpl extends React.PureComponent<Props> {
         name
       )}`,
       '_blank'
+    );
+  }
+
+  showCallersAndCallees(): void {
+    const { threadsKey, callNodeInfo, callNodeIndex } = ensureExists(
+      this.getRightClickedCallNodeInfo(),
+      "The context menu assumes there is a selected call node and there wasn't one."
+    );
+    this.props.showCallersAndCallees(
+      threadsKey,
+      callNodeInfo.funcForNode(callNodeIndex)
     );
   }
 
@@ -319,6 +333,9 @@ class CallNodeContextMenuImpl extends React.PureComponent<Props> {
         break;
       case 'searchfox':
         this.lookupFunctionOnSearchfox();
+        break;
+      case 'show-callers-and-callees':
+        this.showCallersAndCallees();
         break;
       case 'copy-function-name':
         this.copyFunctionName();
@@ -808,6 +825,14 @@ class CallNodeContextMenuImpl extends React.PureComponent<Props> {
             <div className="react-contextmenu-separator" />
           </>
         ) : null}
+        <Localized id="CallNodeContextMenu--show-callers-and-callees">
+          <MenuItem
+            onClick={this._handleClick}
+            data={{ type: 'show-callers-and-callees' }}
+          >
+            Show callers and callees
+          </MenuItem>
+        </Localized>
         {displaySearchfox ? (
           <Localized id="CallNodeContextMenu--searchfox">
             <MenuItem onClick={this._handleClick} data={{ type: 'searchfox' }}>
@@ -973,6 +998,7 @@ export const CallNodeContextMenu = explicitConnect<
     expandAllCallNodeDescendants,
     updateBottomBoxContentsAndMaybeOpen,
     setContextMenuVisibility,
+    showCallersAndCallees,
   },
   component: CallNodeContextMenuImpl,
 });

@@ -274,6 +274,14 @@ exports[`calltree/CallNodeContextMenu basic rendering renders a full context men
       role="menuitem"
       tabindex="-1"
     >
+      Show callers and callees
+    </div>
+    <div
+      aria-disabled="false"
+      class="react-contextmenu-item"
+      role="menuitem"
+      tabindex="-1"
+    >
       Look up the function name on Searchfox
     </div>
     <div

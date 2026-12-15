@@ -1,0 +1,47 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+.functionListAndSandwich {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: row;
+}
+
+.functionListWrapper .resizableWithSplitterInner {
+  flex-direction: column;
+}
+
+.sandwichView {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.sandwichViewEmpty {
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  border-top: 1px solid var(--base-border-color);
+  text-align: center;
+}
+
+.sandwichViewSection {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.sandwichViewHeader {
+  flex-shrink: 0;
+  padding: 2px 5px;
+  border-top: 1px solid var(--base-border-color);
+  margin: 0;
+  font-size: inherit;
+  font-weight: bold;
+}

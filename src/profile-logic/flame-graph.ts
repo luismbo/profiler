@@ -529,15 +529,14 @@ class FlameGraphTimingInverted implements FlameGraphTiming {
   constructor(
     callNodeInfo: CallNodeInfoInverted,
     callTreeTimings: CallTreeTimingsInverted,
-    compareFuncs: FlameGraphFuncComparator
+    compareFuncs: FlameGraphFuncComparator,
+    rowCount: number
   ) {
     this._callNodeInfo = callNodeInfo;
     this._callTreeTimings = callTreeTimings;
     this._compareFuncs = compareFuncs;
 
-    const { rootTotalSummary } = callTreeTimings;
-    this._rowCount =
-      rootTotalSummary === 0 ? 0 : callNodeInfo.getCallNodeTable().maxDepth + 1;
+    this._rowCount = callTreeTimings.flameGraphWidthTotal === 0 ? 0 : rowCount;
     this._nextRowItems = this._getRootRowItems();
   }
 
@@ -566,10 +565,13 @@ class FlameGraphTimingInverted implements FlameGraphTiming {
     return rows;
   }
 
-  // In the inverted flame graph, box widths are computed relative to
-  // rootTotalSummary, so the box width is already the ratio we want.
   getRatioOfRootTotalSummary(depth: number, indexInRow: number): number {
-    return _getBoxWidth(this, depth, indexInRow);
+    const { flameGraphWidthTotal, rootTotalSummary } = this._callTreeTimings;
+    const ratioOfFullWidth = _getBoxWidth(this, depth, indexInRow);
+    if (flameGraphWidthTotal === rootTotalSummary) {
+      return ratioOfFullWidth;
+    }
+    return (ratioOfFullWidth * flameGraphWidthTotal) / rootTotalSummary;
   }
 
   _compareCallNodesByFunc = (
@@ -640,11 +642,11 @@ class FlameGraphTimingInverted implements FlameGraphTiming {
   }
 
   _getRootRowItems(): InvertedFlameGraphRowItem[] {
-    const { rootTotalSummary, sortedRoots, totalPerRootFunc } =
+    const { flameGraphWidthTotal, sortedRoots, totalPerRootFunc } =
       this._callTreeTimings;
     const abs = Math.abs;
 
-    if (rootTotalSummary === 0) {
+    if (flameGraphWidthTotal === 0) {
       return [];
     }
 
@@ -658,7 +660,7 @@ class FlameGraphTimingInverted implements FlameGraphTiming {
     let currentRootStart = 0;
     for (let i = 0; i < roots.length; i++) {
       const root = roots[i];
-      const totalRelative = abs(totalPerRootFunc[root] / rootTotalSummary);
+      const totalRelative = abs(totalPerRootFunc[root] / flameGraphWidthTotal);
       const start = currentRootStart;
       const end = start + totalRelative;
       if (totalRelative >= MIN_INVERTED_FLAME_GRAPH_BOX_WIDTH) {
@@ -671,7 +673,7 @@ class FlameGraphTimingInverted implements FlameGraphTiming {
   }
 
   _buildNextTimingRow(): void {
-    const { rootTotalSummary } = this._callTreeTimings;
+    const { flameGraphWidthTotal } = this._callTreeTimings;
     const callNodeInfo = this._callNodeInfo;
     const abs = Math.abs;
 
@@ -689,7 +691,7 @@ class FlameGraphTimingInverted implements FlameGraphTiming {
       start.push(itemStart);
       end.push(itemEnd);
       selfRelative.push(
-        callNodeInfo.isRoot(nodeIndex) ? abs(total / rootTotalSummary) : 0
+        callNodeInfo.isRoot(nodeIndex) ? abs(total / flameGraphWidthTotal) : 0
       );
       timingCallNodes.push(nodeIndex);
 
@@ -702,7 +704,7 @@ class FlameGraphTimingInverted implements FlameGraphTiming {
       for (let childIndex = 0; childIndex < children.length; childIndex++) {
         const child = children[childIndex];
         const childTotal = this._getNodeTiming(child).total;
-        const childTotalRelative = abs(childTotal / rootTotalSummary);
+        const childTotalRelative = abs(childTotal / flameGraphWidthTotal);
         const childEnd = currentChildStart + childTotalRelative;
         if (childTotalRelative >= MIN_INVERTED_FLAME_GRAPH_BOX_WIDTH) {
           nextRowItems.push({
@@ -729,11 +731,14 @@ class FlameGraphTimingInverted implements FlameGraphTiming {
 export function getInvertedFlameGraphTiming(
   callNodeInfo: CallNodeInfoInverted,
   callTreeTimings: CallTreeTimingsInverted,
-  compareFuncs: FlameGraphFuncComparator
+  compareFuncs: FlameGraphFuncComparator,
+  // Can be overridden if not all depths of the call node table have boxes.
+  rowCount: number = callNodeInfo.getCallNodeTable().maxDepth + 1
 ): FlameGraphTiming {
   return new FlameGraphTimingInverted(
     callNodeInfo,
     callTreeTimings,
-    compareFuncs
+    compareFuncs,
+    rowCount
   );
 }

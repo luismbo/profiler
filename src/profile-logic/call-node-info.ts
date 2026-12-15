@@ -41,7 +41,8 @@ export interface CallNodeInfo {
   // The Int32Array should be used as if it were a
   // Map<IndexIntoStackTable, IndexIntoCallNodeTable | -1>.
   //
-  // All entries are >= 0.
+  // All entries are >= 0, except in the call node info for the callees of a
+  // function, where stacks without that function are mapped to -1.
   // This always maps to the non-inverted call node table, regardless of isInverted().
   getStackIndexToNonInvertedCallNodeIndex(): Int32Array;
 

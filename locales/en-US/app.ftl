@@ -160,6 +160,11 @@ CallNodeContextMenu--transform-drop-function = Drop samples with this function
 
 CallNodeContextMenu--expand-all = Expand all
 
+# This switches to the Function List panel if needed, and selects the function
+# there. That panel shows the functions which call the selected function
+# ("callers") and the functions which are called by it ("callees").
+CallNodeContextMenu--show-callers-and-callees = Show callers and callees
+
 # Searchfox is a source code indexing tool for Mozilla Firefox.
 # See: https://searchfox.org/
 CallNodeContextMenu--searchfox = Look up the function name on Searchfox
@@ -1058,6 +1063,20 @@ ServiceWorkerManager--updating-after-error =
 ServiceWorkerManager--hide-notice-button =
     .title = Hide the reload notice
     .aria-label = Hide the reload notice
+
+## SandwichView
+## This is displayed next to the list of functions in the Function List panel. It
+## consists of two flame graphs for the function which is selected in the list.
+
+# The title of the flame graph which shows the functions that call the selected
+# function.
+SandwichView--callers = Callers
+# The title of the flame graph which shows the functions that are called by the
+# selected function.
+SandwichView--callees = Callees
+# This is displayed instead of the flame graphs, if no function is selected or if
+# the selected function isn't used in the selected time range.
+SandwichView--no-samples = Select a function with samples in the current view to see its callers and callees.
 
 ## StackSettings
 ## This is the settings component that is used in Call Tree, Flame Graph and Stack
